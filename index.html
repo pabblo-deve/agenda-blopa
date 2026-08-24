@@ -367,11 +367,12 @@
       document.getElementById('pickOwner').onclick = ()=> showRoleScreen(true);
     } else {
       document.getElementById('backToRoles').onclick = ()=> showRoleScreen(false);
+      const creatingPin = !config.adminPin;
       document.getElementById('pinSubmit').onclick = async ()=>{
         const val = document.getElementById('pinInput').value.trim();
         const errEl = document.getElementById('pinError');
         if(!/^\d{4}$/.test(val)){ errEl.textContent = 'El PIN debe tener 4 dígitos.'; return; }
-        if(creating){
+        if(creatingPin){
           const confirmVal = document.getElementById('pinConfirm').value.trim();
           if(val !== confirmVal){ errEl.textContent = 'Los PIN no coinciden.'; return; }
           config.adminPin = val;
