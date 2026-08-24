@@ -208,8 +208,8 @@
     <div class="field">
       <label>Tipo de corte</label>
       <select id="fCorte">
-        <option value="clasico">Corte clásico — $6.000</option>
-        <option value="degradado">Corte degradado — $7.000</option>
+        <option value="clasico">Corte clásico — $7.000</option>
+        <option value="degradado">Corte degradado — $8.000</option>
       </select>
     </div>
     <div class="field">
@@ -219,7 +219,7 @@
         <label class="extra-toggle"><input type="checkbox" id="fBarba"> Barba (+$2.000)</label>
       </div>
     </div>
-    <div class="price-total">Total: <span id="fPriceTotal">$6.000</span></div>
+    <div class="price-total">Total: <span id="fPriceTotal">$7.000</span></div>
     <div class="field">
       <label>Notas (opcional)</label>
       <textarea id="fNotes" placeholder="Ej: quiere fade bajo"></textarea>
@@ -299,7 +299,7 @@
   function formatHour(h){ const hh = h % 24; return pad(hh)+':00'; }
   function formatDisplayDate(d){ return DOW[d.getDay()] + ' ' + d.getDate() + ' de ' + d.toLocaleDateString('es-CL',{month:'long'}); }
   function generateSlots(){ const s=[]; for(let h=config.inicio; h<config.fin; h++) s.push(h); return s; }
-  const PRECIOS = { clasico: 6000, degradado: 7000, cejas: 1000, barba: 2000 };
+  const PRECIOS = { clasico: 7000, degradado: 8000, cejas: 1000, barba: 2000 };
   function formatCLP(n){ return '$'+n.toLocaleString('es-CL'); }
   function calcPrice(corte, cejas, barba){
     let total = corte==='degradado' ? PRECIOS.degradado : PRECIOS.clasico;
@@ -553,6 +553,7 @@
     const citas = await loadCitasFor(key, true);
     const idx = citas.findIndex(c=>c.hour===hour);
     if(idx>=0 && role!=='owner'){ alert('Uy, alguien acaba de tomar ese horario. Elige otra hora.'); closeApptModal(); render(); return; }
+    const isNewBooking = idx < 0;
     const corte = document.getElementById('fCorte').value;
     const cejas = document.getElementById('fCejas').checked;
     const barba = document.getElementById('fBarba').checked;
@@ -563,7 +564,11 @@
     await saveCitasFor(key);
     closeApptModal();
     render();
-    if(storageBroken) setTimeout(()=> alert('Aviso: esta cita no se pudo guardar. Revisa tu conexión a internet e intenta de nuevo.'), 200);
+    if(storageBroken){
+      setTimeout(()=> alert('Aviso: esta cita no se pudo guardar. Revisa tu conexión a internet e intenta de nuevo.'), 200);
+    } else if(isNewBooking){
+      setTimeout(()=> alert('¡Cita agendada! Recuerda que si deseas cancelar la hora, debes avisar con anticipación.'), 200);
+    }
   }
   async function deleteAppt(){
     const { dateKey: key, hour } = editingCtx;
