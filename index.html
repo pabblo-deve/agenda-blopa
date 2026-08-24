@@ -206,6 +206,13 @@
       <input type="tel" id="fPhone" placeholder="+56 9 1234 5678">
     </div>
     <div class="field">
+      <label>Lugar</label>
+      <select id="fLugar">
+        <option value="estudio">En el estudio</option>
+        <option value="domicilio">A domicilio</option>
+      </select>
+    </div>
+    <div class="field">
       <label>Tipo de corte</label>
       <select id="fCorte">
         <option value="clasico">Corte clásico — $7.000</option>
@@ -315,6 +322,7 @@
     if(extras.length) s += ' + ' + extras.join(' + ');
     return s;
   }
+  function describeLugar(lugar){ return lugar==='domicilio' ? 'A domicilio' : 'En el estudio'; }
 
   let storageBroken = false;
 
@@ -478,7 +486,7 @@
               <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
               <div class="info">
                 <div class="client-name">${escapeHtml(appt.name)}</div>
-                <div class="client-meta">${escapeHtml(appt.service||'')}${appt.phone? ' · '+escapeHtml(appt.phone):''}${appt.price? ' · '+formatCLP(appt.price):''}</div>
+                <div class="client-meta">${escapeHtml(appt.service||'')}${appt.lugar? ' · '+describeLugar(appt.lugar):''}${appt.phone? ' · '+escapeHtml(appt.phone):''}${appt.price? ' · '+formatCLP(appt.price):''}</div>
               </div>
               <div class="actions"><button class="btn btn-edit" data-action="edit" data-hour="${h}">Editar</button></div>
             </div>`;
@@ -530,6 +538,7 @@
     document.getElementById('apptModalSub').textContent = formatDisplayDate(selectedDate)+' · '+formatHour(hour)+' a '+formatHour(hour+1);
     document.getElementById('fName').value = existing ? existing.name : '';
     document.getElementById('fPhone').value = existing ? (existing.phone||'') : '';
+    document.getElementById('fLugar').value = existing ? (existing.lugar||'estudio') : 'estudio';
     document.getElementById('fCorte').value = existing ? (existing.corte||'clasico') : 'clasico';
     document.getElementById('fCejas').checked = existing ? !!existing.cejas : false;
     document.getElementById('fBarba').checked = existing ? !!existing.barba : false;
@@ -554,11 +563,12 @@
     const idx = citas.findIndex(c=>c.hour===hour);
     if(idx>=0 && role!=='owner'){ alert('Uy, alguien acaba de tomar ese horario. Elige otra hora.'); closeApptModal(); render(); return; }
     const isNewBooking = idx < 0;
+    const lugar = document.getElementById('fLugar').value;
     const corte = document.getElementById('fCorte').value;
     const cejas = document.getElementById('fCejas').checked;
     const barba = document.getElementById('fBarba').checked;
     const price = calcPrice(corte, cejas, barba);
-    const data = { hour, name, phone: document.getElementById('fPhone').value.trim(), corte, cejas, barba, price, service: describeServicio(corte, cejas, barba), notes: document.getElementById('fNotes').value.trim() };
+    const data = { hour, name, phone: document.getElementById('fPhone').value.trim(), lugar, corte, cejas, barba, price, service: describeServicio(corte, cejas, barba), notes: document.getElementById('fNotes').value.trim() };
     if(idx>=0) citas[idx]=data; else citas.push(data);
     citasCache[key] = citas;
     await saveCitasFor(key);
