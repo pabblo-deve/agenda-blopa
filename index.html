@@ -148,6 +148,14 @@
     padding:10px 11px; border-radius:7px; font-family:'Inter'; font-size:.92rem;
   }
   .field textarea{resize:vertical; min-height:50px;}
+  .extras-row{display:flex; gap:14px; flex-wrap:wrap;}
+  .extra-toggle{display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--ink); cursor:pointer;}
+  .extra-toggle input{width:auto;}
+  .price-total{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    padding:9px 12px; margin-bottom:14px; font-family:'Fraunces'; font-weight:600; font-size:1.05rem;
+    color:var(--accent); text-align:right;
+  }
   .modal-actions{display:flex; gap:8px; margin-top:16px;}
   .modal-actions .btn{flex:1; padding:11px;}
   .btn-cancel{background:transparent; color:var(--muted); border:1px solid var(--border);}
@@ -198,16 +206,20 @@
       <input type="tel" id="fPhone" placeholder="+56 9 1234 5678">
     </div>
     <div class="field">
-      <label>Servicio</label>
-      <select id="fService">
-        <option>Corte clásico</option>
-        <option>Degradado + Barba + Cejas</option>
-        <option>Degradado + Cejas</option>
-        <option>Degradado + Barba</option>
-        <option>Barba</option>
-        <option>Otro</option>
+      <label>Tipo de corte</label>
+      <select id="fCorte">
+        <option value="clasico">Corte clásico — $6.000</option>
+        <option value="degradado">Corte degradado — $7.000</option>
       </select>
     </div>
+    <div class="field">
+      <label>Extras</label>
+      <div class="extras-row">
+        <label class="extra-toggle"><input type="checkbox" id="fCejas"> Cejas (+$1.000)</label>
+        <label class="extra-toggle"><input type="checkbox" id="fBarba"> Barba (+$2.000)</label>
+      </div>
+    </div>
+    <div class="price-total">Total: <span id="fPriceTotal">$6.000</span></div>
     <div class="field">
       <label>Notas (opcional)</label>
       <textarea id="fNotes" placeholder="Ej: quiere fade bajo"></textarea>
@@ -287,6 +299,22 @@
   function formatHour(h){ const hh = h % 24; return pad(hh)+':00'; }
   function formatDisplayDate(d){ return DOW[d.getDay()] + ' ' + d.getDate() + ' de ' + d.toLocaleDateString('es-CL',{month:'long'}); }
   function generateSlots(){ const s=[]; for(let h=config.inicio; h<config.fin; h++) s.push(h); return s; }
+  const PRECIOS = { clasico: 6000, degradado: 7000, cejas: 1000, barba: 2000 };
+  function formatCLP(n){ return '$'+n.toLocaleString('es-CL'); }
+  function calcPrice(corte, cejas, barba){
+    let total = corte==='degradado' ? PRECIOS.degradado : PRECIOS.clasico;
+    if(cejas) total += PRECIOS.cejas;
+    if(barba) total += PRECIOS.barba;
+    return total;
+  }
+  function describeServicio(corte, cejas, barba){
+    let s = corte==='degradado' ? 'Corte degradado' : 'Corte clásico';
+    const extras = [];
+    if(cejas) extras.push('Cejas');
+    if(barba) extras.push('Barba');
+    if(extras.length) s += ' + ' + extras.join(' + ');
+    return s;
+  }
 
   let storageBroken = false;
 
@@ -450,7 +478,7 @@
               <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
               <div class="info">
                 <div class="client-name">${escapeHtml(appt.name)}</div>
-                <div class="client-meta">${escapeHtml(appt.service||'')}${appt.phone? ' · '+escapeHtml(appt.phone):''}</div>
+                <div class="client-meta">${escapeHtml(appt.service||'')}${appt.phone? ' · '+escapeHtml(appt.phone):''}${appt.price? ' · '+formatCLP(appt.price):''}</div>
               </div>
               <div class="actions"><button class="btn btn-edit" data-action="edit" data-hour="${h}">Editar</button></div>
             </div>`;
@@ -502,10 +530,19 @@
     document.getElementById('apptModalSub').textContent = formatDisplayDate(selectedDate)+' · '+formatHour(hour)+' a '+formatHour(hour+1);
     document.getElementById('fName').value = existing ? existing.name : '';
     document.getElementById('fPhone').value = existing ? (existing.phone||'') : '';
-    document.getElementById('fService').value = existing ? (existing.service||'Corte clásico') : 'Corte clásico';
+    document.getElementById('fCorte').value = existing ? (existing.corte||'clasico') : 'clasico';
+    document.getElementById('fCejas').checked = existing ? !!existing.cejas : false;
+    document.getElementById('fBarba').checked = existing ? !!existing.barba : false;
     document.getElementById('fNotes').value = existing ? (existing.notes||'') : '';
     document.getElementById('apptDeleteRow').style.display = (existing && role==='owner') ? 'flex' : 'none';
+    updatePriceTotal();
     document.getElementById('apptOverlay').classList.add('show');
+  }
+  function updatePriceTotal(){
+    const corte = document.getElementById('fCorte').value;
+    const cejas = document.getElementById('fCejas').checked;
+    const barba = document.getElementById('fBarba').checked;
+    document.getElementById('fPriceTotal').textContent = formatCLP(calcPrice(corte, cejas, barba));
   }
   function closeApptModal(){ document.getElementById('apptOverlay').classList.remove('show'); editingCtx = null; }
 
@@ -516,7 +553,11 @@
     const citas = await loadCitasFor(key, true);
     const idx = citas.findIndex(c=>c.hour===hour);
     if(idx>=0 && role!=='owner'){ alert('Uy, alguien acaba de tomar ese horario. Elige otra hora.'); closeApptModal(); render(); return; }
-    const data = { hour, name, phone: document.getElementById('fPhone').value.trim(), service: document.getElementById('fService').value, notes: document.getElementById('fNotes').value.trim() };
+    const corte = document.getElementById('fCorte').value;
+    const cejas = document.getElementById('fCejas').checked;
+    const barba = document.getElementById('fBarba').checked;
+    const price = calcPrice(corte, cejas, barba);
+    const data = { hour, name, phone: document.getElementById('fPhone').value.trim(), corte, cejas, barba, price, service: describeServicio(corte, cejas, barba), notes: document.getElementById('fNotes').value.trim() };
     if(idx>=0) citas[idx]=data; else citas.push(data);
     citasCache[key] = citas;
     await saveCitasFor(key);
@@ -580,6 +621,9 @@
   document.getElementById('apptDeleteBtn').onclick = deleteAppt;
   document.getElementById('apptOverlay').addEventListener('click', (e)=>{ if(e.target.id==='apptOverlay') closeApptModal(); });
   document.getElementById('settingsOverlay').addEventListener('click', (e)=>{ if(e.target.id==='settingsOverlay') closeSettingsModal(); });
+  document.getElementById('fCorte').addEventListener('change', updatePriceTotal);
+  document.getElementById('fCejas').addEventListener('change', updatePriceTotal);
+  document.getElementById('fBarba').addEventListener('change', updatePriceTotal);
 
   (async function init(){
     await loadConfig();
