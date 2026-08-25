@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
 <style>
   :root{
     --bg: #050505;
@@ -91,6 +92,13 @@
   .role-card:hover{ background:var(--surface-2); border-color:var(--accent); }
   .role-card .rc-title{ font-family:'Fraunces'; font-weight:600; font-size:1.05rem; color:var(--ink); margin-bottom:4px; }
   .role-card .rc-sub{ font-size:.82rem; color:var(--muted); }
+
+  .landing-cta{
+    background:var(--accent); color:#111; border:none; border-radius:var(--radius);
+    width:100%; padding:18px; font-family:'Fraunces'; font-weight:600; font-size:1.1rem;
+    cursor:pointer; margin-top:6px;
+  }
+  .landing-cta:hover{ opacity:.92; }
 
   .pin-box{ max-width:280px; margin:0 auto; }
   .pin-box input{
@@ -305,11 +313,39 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
+  // --- EmailJS: para avisarte por correo cada vez que alguien agenda una hora ---
+  const EMAILJS_PUBLIC_KEY  = 'WWpAE58ChKzBZ9ekO';
+  const EMAILJS_SERVICE_ID  = 'service_54zq90x';
+  const EMAILJS_TEMPLATE_ID = 'template_bhex3fw';
+  const OWNER_EMAIL         = 'pabserc@gmail.com';
+  const EMAIL_NOTIFS_READY  = EMAILJS_PUBLIC_KEY !== 'TU_PUBLIC_KEY';
+
+  if(EMAIL_NOTIFS_READY && window.emailjs){
+    emailjs.init(EMAILJS_PUBLIC_KEY);
+  }
+
+  function sendBookingEmail(appt){
+    if(!EMAIL_NOTIFS_READY || !window.emailjs) return;
+    const params = {
+      owner_email: OWNER_EMAIL,
+      client_name: appt.name,
+      client_phone: appt.phone || 'No indicado',
+      fecha: formatDisplayDate(selectedDate),
+      hora: formatHour(appt.hour) + ' a ' + formatHour(appt.hour + 1),
+      servicio: appt.service,
+      lugar: describeLugar(appt.lugar),
+      precio: formatCLP(appt.price),
+      notas: appt.notes || '—'
+    };
+    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params)
+      .catch(e => console.error('No se pudo enviar el correo de notificación', e));
+  }
+
   let config = { inicio: 14, fin: 24, cerrados: [], adminPin: null };
   let citasCache = {};
   let selectedDate = new Date();
   let editingCtx = null;
-  let role = null; // 'owner' | 'client'
+  let role = null; // null (inicio) | 'owner' | 'client'
 
   function pad(n){ return n.toString().padStart(2,'0'); }
   function dateKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -346,6 +382,20 @@
     const el = document.getElementById('headerLogo');
     el.innerHTML = '<span class="serif">B.S</span>';
     el.classList.add('logo-compact');
+  }
+
+  // Controla qué se ve en el header top-row (badge, botón dueño escondido, engranaje) según la pantalla
+  function setHeaderChrome({ badge, settings, ownerAccess }){
+    const badgeEl = document.getElementById('roleBadge');
+    if(badge){
+      badgeEl.style.display = 'inline-block';
+      badgeEl.textContent = badge==='owner' ? 'Dueño' : '';
+      badgeEl.className = 'badge-role ' + (badge==='owner' ? 'badge-owner' : 'badge-client');
+    } else {
+      badgeEl.style.display = 'none';
+    }
+    document.getElementById('settingsBtn').style.display = settings ? 'flex' : 'none';
+    document.getElementById('ownerAccessBtn').style.display = ownerAccess ? 'flex' : 'none';
   }
 
   let storageBroken = false;
@@ -393,11 +443,26 @@
     }
   }
 
+  // --- Pantalla de inicio: lo primero que ve cualquiera que abre el link ---
+  function showLandingScreen(){
+    setLogoFull();
+    document.getElementById('subtitleTxt').textContent = 'Agenda tu hora en blopa.studio';
+    setHeaderChrome({ badge:null, settings:false, ownerAccess:true });
+    document.getElementById('ownerAccessBtn').title = '';
+
+    const html = `<div class="role-screen">
+        <p>Reserva tu corte en un par de clics. Elige el día y la hora que más te acomode.</p>
+        <button class="landing-cta" id="goToAgendaBtn">Agendar hora</button>
+      </div>`;
+    document.getElementById('mainContent').innerHTML = html;
+    document.getElementById('mainContent').className = '';
+    document.getElementById('goToAgendaBtn').onclick = ()=>{ role = 'client'; render(); };
+  }
+
   function showPinScreen(){
     setLogoFull();
-    document.getElementById('roleBadge').style.display = 'none';
-    document.getElementById('settingsBtn').style.display = 'none';
-    document.getElementById('ownerAccessBtn').style.display = 'none';
+    document.getElementById('subtitleTxt').textContent = 'Agenda de turnos';
+    setHeaderChrome({ badge:null, settings:false, ownerAccess:false });
     let html = `<div class="role-screen">`;
     const creating = !config.adminPin;
     html += `<p>${creating ? 'Crea un PIN de 4 dígitos para administrar tu agenda.' : 'Ingresa tu PIN de administrador.'}</p>
@@ -412,7 +477,7 @@
     document.getElementById('mainContent').innerHTML = html;
     document.getElementById('mainContent').className = '';
 
-    document.getElementById('backToRoles').onclick = ()=>{ role = 'client'; render(); };
+    document.getElementById('backToRoles').onclick = ()=>{ role = null; render(); };
     const creatingPin = !config.adminPin;
     document.getElementById('pinSubmit').onclick = async ()=>{
       const val = document.getElementById('pinInput').value.trim();
@@ -434,18 +499,14 @@
   }
 
   async function render(){
-    if(!role) role = 'client';
+    if(!role){ showLandingScreen(); return; }
     setLogoCompact();
-
-    const badge = document.getElementById('roleBadge');
-    if(role==='owner'){
-      badge.style.display = 'inline-block';
-      badge.textContent='Dueño'; badge.className='badge-role badge-owner';
-    } else {
-      badge.style.display = 'none';
-    }
-    document.getElementById('settingsBtn').style.display = role==='owner' ? 'flex' : 'none';
-    document.getElementById('ownerAccessBtn').style.display = role==='owner' ? 'none' : 'flex';
+    document.getElementById('subtitleTxt').textContent = 'Agenda de turnos';
+    setHeaderChrome({
+      badge: role==='owner' ? 'owner' : null,
+      settings: role==='owner',
+      ownerAccess: role!=='owner'
+    });
 
     const key = dateKey(selectedDate);
     const citas = await loadCitasFor(key);
@@ -540,9 +601,7 @@
       });
     }
 
-    if(role==='owner'){
-      html += `<button class="switch-role" id="backToRoles2">Salir del modo dueño</button>`;
-    }
+    html += `<button class="switch-role" id="backToHomeBtn">‹ Volver al inicio</button>`;
 
     document.getElementById('mainContent').innerHTML = html;
     document.getElementById('mainContent').className = '';
@@ -559,8 +618,8 @@
     document.querySelectorAll('[data-action="edit"]').forEach(btn=>{ btn.onclick = ()=> openApptModal(Number(btn.dataset.hour), true); });
     document.querySelectorAll('[data-action="block"]').forEach(btn=>{ btn.onclick = ()=> blockSlot(Number(btn.dataset.hour)); });
     document.querySelectorAll('[data-action="unblock"]').forEach(btn=>{ btn.onclick = ()=> unblockSlot(Number(btn.dataset.hour)); });
-    const back = document.getElementById('backToRoles2');
-    if(back) back.onclick = ()=>{ role = 'client'; render(); };
+    const back = document.getElementById('backToHomeBtn');
+    if(back) back.onclick = ()=>{ role = null; render(); };
   }
 
   const HORA_LIMITE_DOMICILIO = 17;
@@ -620,6 +679,7 @@
     if(storageBroken){
       setTimeout(()=> alert('Aviso: esta cita no se pudo guardar. Revisa tu conexión a internet e intenta de nuevo.'), 200);
     } else if(isNewBooking){
+      sendBookingEmail(data);
       setTimeout(()=> alert('¡Cita agendada! Recuerda que si deseas cancelar la hora, debes avisar con anticipación.'), 200);
     }
   }
