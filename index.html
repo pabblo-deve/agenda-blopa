@@ -70,6 +70,14 @@
   }
   .icon-btn:hover{background:var(--surface-2);}
   .icon-btn svg{width:16px;height:16px;}
+  .cloud-btn{
+    background:transparent; border:none; color:var(--border);
+    width:28px; height:28px; border-radius:50%; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    opacity:.55; transition:opacity .2s, color .2s;
+  }
+  .cloud-btn:hover{ opacity:1; color:var(--muted); }
+  .cloud-btn svg{ width:15px; height:15px; }
 
   .divider{ height:1px; background:var(--border); margin:20px 0 16px; border:none; }
 
@@ -122,6 +130,8 @@
     border-radius:var(--radius); padding:12px 14px; margin-bottom:8px;
   }
   .slot.occupied{border-color:var(--accent);}
+  .slot.blocked{border-color:var(--border); opacity:.7;}
+  .slot.blocked .client-name{color:var(--muted);}
   .slot .time{ font-family:'Fraunces'; font-weight:600; font-size:1rem; color:var(--ink); width:78px; flex:0 0 auto; }
   .slot .info{flex:1; min-width:0;}
   .slot.free .info{color:var(--muted); font-size:.85rem;}
@@ -181,6 +191,9 @@
   <header>
     <div class="header-top-row">
       <span class="badge-role" id="roleBadge" style="display:none;"></span>
+      <button class="cloud-btn" id="ownerAccessBtn" title="" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+      </button>
       <button class="icon-btn" id="settingsBtn" title="Configurar" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -380,71 +393,59 @@
     }
   }
 
-  function showRoleScreen(pinMode){
+  function showPinScreen(){
     setLogoFull();
     document.getElementById('roleBadge').style.display = 'none';
     document.getElementById('settingsBtn').style.display = 'none';
+    document.getElementById('ownerAccessBtn').style.display = 'none';
     let html = `<div class="role-screen">`;
-    if(!pinMode){
-      html += `<p>¿Quién eres?</p>
-        <div class="role-card" id="pickClient">
-          <div class="rc-title">Quiero agendar una hora</div>
-          <div class="rc-sub">Mira las horas disponibles y anótate tú mismo.</div>
-        </div>
-        <div class="role-card" id="pickOwner">
-          <div class="rc-title">Soy blopa.studio</div>
-          <div class="rc-sub">Administra tu agenda con tu PIN.</div>
-        </div>`;
-    } else {
-      const creating = !config.adminPin;
-      html += `<p>${creating ? 'Crea un PIN de 4 dígitos para administrar tu agenda.' : 'Ingresa tu PIN de administrador.'}</p>
-        <div class="pin-box">
-          <input type="password" inputmode="numeric" maxlength="4" id="pinInput" placeholder="••••">
-          ${creating ? '<input type="password" inputmode="numeric" maxlength="4" id="pinConfirm" placeholder="Confirma tu PIN">' : ''}
-          <div class="pin-error" id="pinError"></div>
-          <button class="btn btn-save" style="width:100%;" id="pinSubmit">${creating ? 'Crear PIN y entrar' : 'Entrar'}</button>
-        </div>
-        <button class="switch-role" id="backToRoles">‹ Volver</button>`;
-    }
+    const creating = !config.adminPin;
+    html += `<p>${creating ? 'Crea un PIN de 4 dígitos para administrar tu agenda.' : 'Ingresa tu PIN de administrador.'}</p>
+      <div class="pin-box">
+        <input type="password" inputmode="numeric" maxlength="4" id="pinInput" placeholder="••••">
+        ${creating ? '<input type="password" inputmode="numeric" maxlength="4" id="pinConfirm" placeholder="Confirma tu PIN">' : ''}
+        <div class="pin-error" id="pinError"></div>
+        <button class="btn btn-save" style="width:100%;" id="pinSubmit">${creating ? 'Crear PIN y entrar' : 'Entrar'}</button>
+      </div>
+      <button class="switch-role" id="backToRoles">‹ Volver</button>`;
     html += `</div>`;
     document.getElementById('mainContent').innerHTML = html;
     document.getElementById('mainContent').className = '';
 
-    if(!pinMode){
-      document.getElementById('pickClient').onclick = ()=>{ role='client'; render(); };
-      document.getElementById('pickOwner').onclick = ()=> showRoleScreen(true);
-    } else {
-      document.getElementById('backToRoles').onclick = ()=> showRoleScreen(false);
-      const creatingPin = !config.adminPin;
-      document.getElementById('pinSubmit').onclick = async ()=>{
-        const val = document.getElementById('pinInput').value.trim();
-        const errEl = document.getElementById('pinError');
-        if(!/^\d{4}$/.test(val)){ errEl.textContent = 'El PIN debe tener 4 dígitos.'; return; }
-        if(creatingPin){
-          const confirmVal = document.getElementById('pinConfirm').value.trim();
-          if(val !== confirmVal){ errEl.textContent = 'Los PIN no coinciden.'; return; }
-          config.adminPin = val;
-          await saveConfig();
-          role = 'owner';
-          render();
-          if(storageBroken) setTimeout(()=> alert('Aviso: no se pudo conectar con la base de datos. Revisa tu conexión a internet e intenta de nuevo.'), 200);
-        } else {
-          if(val === config.adminPin){ role = 'owner'; render(); }
-          else { errEl.textContent = 'PIN incorrecto.'; }
-        }
-      };
-    }
+    document.getElementById('backToRoles').onclick = ()=>{ role = 'client'; render(); };
+    const creatingPin = !config.adminPin;
+    document.getElementById('pinSubmit').onclick = async ()=>{
+      const val = document.getElementById('pinInput').value.trim();
+      const errEl = document.getElementById('pinError');
+      if(!/^\d{4}$/.test(val)){ errEl.textContent = 'El PIN debe tener 4 dígitos.'; return; }
+      if(creatingPin){
+        const confirmVal = document.getElementById('pinConfirm').value.trim();
+        if(val !== confirmVal){ errEl.textContent = 'Los PIN no coinciden.'; return; }
+        config.adminPin = val;
+        await saveConfig();
+        role = 'owner';
+        render();
+        if(storageBroken) setTimeout(()=> alert('Aviso: no se pudo conectar con la base de datos. Revisa tu conexión a internet e intenta de nuevo.'), 200);
+      } else {
+        if(val === config.adminPin){ role = 'owner'; render(); }
+        else { errEl.textContent = 'PIN incorrecto.'; }
+      }
+    };
   }
 
   async function render(){
-    if(!role){ showRoleScreen(false); return; }
+    if(!role) role = 'client';
     setLogoCompact();
 
     const badge = document.getElementById('roleBadge');
-    badge.style.display = 'inline-block';
-    if(role==='owner'){ badge.textContent='Dueño'; badge.className='badge-role badge-owner'; }
-    else { badge.textContent='Cliente'; badge.className='badge-role badge-client'; }
+    if(role==='owner'){
+      badge.style.display = 'inline-block';
+      badge.textContent='Dueño'; badge.className='badge-role badge-owner';
+    } else {
+      badge.style.display = 'none';
+    }
     document.getElementById('settingsBtn').style.display = role==='owner' ? 'flex' : 'none';
+    document.getElementById('ownerAccessBtn').style.display = role==='owner' ? 'none' : 'flex';
 
     const key = dateKey(selectedDate);
     const citas = await loadCitasFor(key);
@@ -478,7 +479,7 @@
     html += `</div>`;
 
     if(role==='owner' && !isClosed){
-      const ocupadas = citas.length;
+      const ocupadas = citas.filter(c=>!c.blocked).length;
       const libres = slots.length - ocupadas;
       html += `<div class="summary">
         <div class="card"><div class="num">${ocupadas}</div><div class="lbl">Citas hoy</div></div>
@@ -494,7 +495,16 @@
       slots.forEach(h=>{
         const appt = citas.find(c=>c.hour===h);
         if(appt){
-          if(role==='owner'){
+          if(role==='owner' && appt.blocked){
+            html += `<div class="slot blocked" data-hour="${h}">
+              <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
+              <div class="info">
+                <div class="client-name">No disponible</div>
+                <div class="client-meta">${escapeHtml(appt.reason||'Bloqueado')}</div>
+              </div>
+              <div class="actions"><button class="btn btn-edit" data-action="unblock" data-hour="${h}">Quitar</button></div>
+            </div>`;
+          } else if(role==='owner'){
             html += `<div class="slot occupied" data-hour="${h}">
               <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
               <div class="info">
@@ -510,19 +520,28 @@
             </div>`;
           }
         } else {
-          html += `<div class="slot free" data-hour="${h}">
-            <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
-            <div class="info">Disponible</div>
-            <div class="actions"><button class="btn btn-book" data-action="book" data-hour="${h}">Agendar</button></div>
-          </div>`;
+          if(role==='owner'){
+            html += `<div class="slot free" data-hour="${h}">
+              <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
+              <div class="info">Disponible</div>
+              <div class="actions">
+                <button class="btn btn-edit" data-action="block" data-hour="${h}">Bloquear</button>
+                <button class="btn btn-book" data-action="book" data-hour="${h}">Agendar</button>
+              </div>
+            </div>`;
+          } else {
+            html += `<div class="slot free" data-hour="${h}">
+              <div class="time">${formatHour(h)}<br><span style="color:var(--muted);font-size:.7rem;">-${formatHour(h+1)}</span></div>
+              <div class="info">Disponible</div>
+              <div class="actions"><button class="btn btn-book" data-action="book" data-hour="${h}">Agendar</button></div>
+            </div>`;
+          }
         }
       });
     }
 
     if(role==='owner'){
-      html += `<button class="switch-role" id="backToRoles2">Cambiar de vista</button>`;
-    } else {
-      html += `<button class="switch-role" id="backToRoles2">¿Eres blopa.studio? Entrar como dueño</button>`;
+      html += `<button class="switch-role" id="backToRoles2">Salir del modo dueño</button>`;
     }
 
     document.getElementById('mainContent').innerHTML = html;
@@ -538,10 +557,21 @@
     });
     document.querySelectorAll('[data-action="book"]').forEach(btn=>{ btn.onclick = ()=> openApptModal(Number(btn.dataset.hour), null); });
     document.querySelectorAll('[data-action="edit"]').forEach(btn=>{ btn.onclick = ()=> openApptModal(Number(btn.dataset.hour), true); });
+    document.querySelectorAll('[data-action="block"]').forEach(btn=>{ btn.onclick = ()=> blockSlot(Number(btn.dataset.hour)); });
+    document.querySelectorAll('[data-action="unblock"]').forEach(btn=>{ btn.onclick = ()=> unblockSlot(Number(btn.dataset.hour)); });
     const back = document.getElementById('backToRoles2');
-    if(back) back.onclick = ()=>{ role = null; render(); };
+    if(back) back.onclick = ()=>{ role = 'client'; render(); };
   }
 
+  const HORA_LIMITE_DOMICILIO = 17;
+  function populateLugarSelect(hour, selected){
+    const sel = document.getElementById('fLugar');
+    const soloEstudio = hour >= HORA_LIMITE_DOMICILIO;
+    sel.innerHTML = soloEstudio
+      ? `<option value="estudio">En el estudio</option>`
+      : `<option value="estudio">En el estudio</option><option value="domicilio">A domicilio</option>`;
+    sel.value = (soloEstudio || selected==='estudio') ? 'estudio' : (selected||'estudio');
+  }
   async function openApptModal(hour, isEdit){
     const key = dateKey(selectedDate);
     const citas = await loadCitasFor(key, true);
@@ -551,7 +581,7 @@
     document.getElementById('apptModalSub').textContent = formatDisplayDate(selectedDate)+' · '+formatHour(hour)+' a '+formatHour(hour+1);
     document.getElementById('fName').value = existing ? existing.name : '';
     document.getElementById('fPhone').value = existing ? (existing.phone||'') : '';
-    document.getElementById('fLugar').value = existing ? (existing.lugar||'estudio') : 'estudio';
+    populateLugarSelect(hour, existing ? existing.lugar : 'estudio');
     document.getElementById('fCorte').value = existing ? (existing.corte||'clasico') : 'clasico';
     document.getElementById('fCejas').checked = existing ? !!existing.cejas : false;
     document.getElementById('fBarba').checked = existing ? !!existing.barba : false;
@@ -602,6 +632,25 @@
     render();
   }
 
+  async function blockSlot(hour){
+    const key = dateKey(selectedDate);
+    const citas = await loadCitasFor(key, true);
+    if(citas.find(c=>c.hour===hour)) return;
+    const reason = prompt('Motivo (opcional, solo tú lo ves — ej: Clases, Trabajo):', '');
+    if(reason === null) return;
+    citas.push({ hour, blocked: true, reason: reason.trim() || 'Bloqueado' });
+    citasCache[key] = citas;
+    await saveCitasFor(key);
+    render();
+  }
+  async function unblockSlot(hour){
+    const key = dateKey(selectedDate);
+    const citas = await loadCitasFor(key, true);
+    citasCache[key] = citas.filter(c=>c.hour!==hour);
+    await saveCitasFor(key);
+    render();
+  }
+
   function populateHourSelect(sel, selected){
     sel.innerHTML = '';
     for(let h=0; h<=24; h++){
@@ -642,6 +691,7 @@
   }
 
   document.getElementById('settingsBtn').onclick = openSettingsModal;
+  document.getElementById('ownerAccessBtn').onclick = showPinScreen;
   document.getElementById('settingsCancelBtn').onclick = closeSettingsModal;
   document.getElementById('settingsSaveBtn').onclick = saveSettings;
   document.getElementById('apptCancelBtn').onclick = closeApptModal;
